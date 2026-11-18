@@ -442,8 +442,7 @@ CORTESÍA (incluida en todas las habitaciones, a elección):
 - Pisco sour
 - Mango sour
 - Bebidas a elección (según disponibilidad)
-- Agua mineral con gas
-- Agua mineral sin gas
+El agua mineral no está incluida en la cortesía por ahora.
 
 SERVICIO DE BAR A LA HABITACIÓN:
 - Corto de pisco (con bebida incluida)
