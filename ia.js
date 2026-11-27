@@ -15,10 +15,47 @@ require('dotenv').config();
 const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 
 // Llamada a la API con reintento automático en caso de rate limit (429)
+// ── Medición del consumo de la IA ─────────────────────────────
+// Solo escribe en los logs cuántos tokens usa cada consulta y su costo aproximado.
+// No cambia nada del comportamiento del bot.
+const PRECIOS_IA = { // US$ por millón de tokens
+  'claude-sonnet-5': { entrada: 2, cacheGuardado: 2.5, cacheLeido: 0.2, salida: 10 },
+};
+const consumoIA = { consultas: 0, usd: 0 };
+
+function registrarConsumo(params, resp) {
+  try {
+    const u = resp && resp.usage;
+    if (!u) return;
+    const p = PRECIOS_IA[params.model] || PRECIOS_IA['claude-sonnet-5'];
+    const entrada = u.input_tokens || 0;
+    const guardado = u.cache_creation_input_tokens || 0;
+    const leido = u.cache_read_input_tokens || 0;
+    const salida = u.output_tokens || 0;
+    const usd = (entrada * p.entrada + guardado * p.cacheGuardado + leido * p.cacheLeido + salida * p.salida) / 1e6;
+    consumoIA.consultas++;
+    consumoIA.usd += usd;
+    const razono = (resp.content || []).some(b => b && (b.type === 'thinking' || b.type === 'redacted_thinking'));
+    const f = n => n.toLocaleString('es-CL');
+    console.log(`💰 IA: entrada ${f(entrada + guardado + leido)} tokens (caché: ${f(leido)} leídos, ${f(guardado)} guardados) · salida ${f(salida)}${razono ? ' (incluye razonamiento)' : ''} · ~US$${usd.toFixed(4)}`);
+  } catch (e) {
+    // La medición nunca debe afectar la respuesta al cliente
+  }
+}
+
+// Resumen cada hora (solo si hubo consultas)
+setInterval(() => {
+  if (!consumoIA.consultas) return;
+  console.log(`💰 Resumen IA última hora: ${consumoIA.consultas} consultas · ~US$${consumoIA.usd.toFixed(2)} (promedio ~US$${(consumoIA.usd / consumoIA.consultas).toFixed(4)} por consulta)`);
+  consumoIA.consultas = 0;
+  consumoIA.usd = 0;
+}, 60 * 60 * 1000);
+
 async function llamarAPI(params, intentos = 3) {
   for (let i = 1; i <= intentos; i++) {
     try {
       const resp = await anthropic.messages.create(params);
+      registrarConsumo(params, resp);
       // Detectar respuesta SIN texto (puede pasar si el modelo agota max_tokens razonando):
       // registrar diagnóstico y reintentar una vez antes de devolverla.
       const tieneTexto = Array.isArray(resp?.content) && resp.content.some(b => b?.type === 'text' && b.text?.trim());
