@@ -633,9 +633,11 @@ cliente.on('message', async mensaje => {
 
   const debeContinuar =
     await new Promise(resolve => {
+      // Espera 15 s por si el pasajero sigue escribiendo
+      // (los complementos suelen llegar 8 a 15 s después)
       const timer = setTimeout(
         () => resolve(true),
-        7000
+        15000
       );
 
       procesandoCliente.set(telefono, {
