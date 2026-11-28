@@ -14,6 +14,11 @@ require('dotenv').config();
 
 const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 
+// Aviso para la IA después de ejecutar acciones (fotos, tarifas, disponibilidad, reservas):
+// el texto que acompañaba a la acción NO se envía al cliente, solo se envía la respuesta siguiente.
+// Sin este aviso, la IA a veces omite respuestas que ya había escrito ahí (ej: estacionamiento).
+const AVISO_TEXTO_PREVIO = '\nIMPORTANTE: el cliente NO vio el texto de tu mensaje anterior. Si ahí respondiste alguna pregunta suya (estacionamiento, dirección, horarios, etc.), inclúyela ahora en esta respuesta. No repitas frases como "déjame verificar".';
+
 // Llamada a la API con reintento automático en caso de rate limit (429)
 // ── Medición del consumo de la IA ─────────────────────────────
 // Solo escribe en los logs cuántos tokens usa cada consulta y su costo aproximado.
@@ -1488,14 +1493,14 @@ const PALABRAS_NO_CONFIRMACION = ['con débito','con debito','con crédito','con
       let respuestaFinal;
       try {
         // Instrucción context-aware: si se verificó disponibilidad y HAY cupo, permitir crear la reserva en el mismo turno
-        let instruccionFinal = `SISTEMA: Resultados:\n${resultados}\nResponde al cliente sin bloques [ACCION].`;
+        let instruccionFinal = `SISTEMA: Resultados:\n${resultados}\nResponde al cliente sin bloques [ACCION].${AVISO_TEXTO_PREVIO}`;
         const dispPositiva = resultados.includes('RESULTADO_DISPONIBILIDAD') && (resultados.includes('"hayDisponibilidad":true') || resultados.includes('"hayDisponibilidad": true'));
         const yaCreadaConCambio = resultados.includes('RESERVA_YA_CREADA');
         if (yaCreadaConCambio) {
-          instruccionFinal = `SISTEMA: Resultados:\n${resultados}\nYa existe una reserva en esta conversación. Si el cliente pidió CAMBIAR algo de esa reserva (tipo, fecha, hora o motel), ejecuta AHORA [ACCION:crear_reserva] con "esModificacion": true, "reservaIdAnterior" con el id indicado, y SOLO los campos que cambian. Si NO pidió cambios, responde con la confirmación de la reserva existente tal como está, sin [ACCION]. NUNCA confirmes datos nuevos que el sistema no haya aplicado.`;
+          instruccionFinal = `SISTEMA: Resultados:\n${resultados}\nYa existe una reserva en esta conversación. Si el cliente pidió CAMBIAR algo de esa reserva (tipo, fecha, hora o motel), ejecuta AHORA [ACCION:crear_reserva] con "esModificacion": true, "reservaIdAnterior" con el id indicado, y SOLO los campos que cambian. Si NO pidió cambios, responde con la confirmación de la reserva existente tal como está, sin [ACCION]. NUNCA confirmes datos nuevos que el sistema no haya aplicado.${AVISO_TEXTO_PREVIO}`;
         }
         if (dispPositiva) {
-          instruccionFinal = `SISTEMA: Resultados:\n${resultados}\nHay disponibilidad. Si ya tienes los 5 datos (nombre, motel, tipo, duración, hora exacta), ejecuta [ACCION:crear_reserva] AHORA en este mismo mensaje. Si falta algún dato, pídelo en prosa natural (sin listas, sin números) y SIN usar [ACCION].`;
+          instruccionFinal = `SISTEMA: Resultados:\n${resultados}\nHay disponibilidad. Si ya tienes los 5 datos (nombre, motel, tipo, duración, hora exacta), ejecuta [ACCION:crear_reserva] AHORA en este mismo mensaje. Si falta algún dato, pídelo en prosa natural (sin listas, sin números) y SIN usar [ACCION].${AVISO_TEXTO_PREVIO}`;
         }
         respuestaFinal = await llamarAPI({
           model: 'claude-sonnet-5',
@@ -1520,7 +1525,7 @@ const PALABRAS_NO_CONFIRMACION = ['con débito','con debito','con crédito','con
             messages: [
               ...historialReciente,
               { role: 'assistant', content: textoRespuesta },
-              { role: 'user', content: `SISTEMA: Resultados:\n${resultados2}\nResponde al cliente según los resultados: si ok es true, la confirmación de la reserva; si ok es false, explica el problema con naturalidad. Sin bloques [ACCION].` },
+              { role: 'user', content: `SISTEMA: Resultados:\n${resultados2}\nResponde al cliente según los resultados: si ok es true, la confirmación de la reserva; si ok es false, explica el problema con naturalidad. Sin bloques [ACCION].${AVISO_TEXTO_PREVIO}` },
             ],
           });
           textoRespuesta = extraerTexto(tercera);
@@ -1603,7 +1608,7 @@ const PALABRAS_NO_CONFIRMACION = ['con débito','con debito','con crédito','con
             messages: [
               ...historialReciente,
               { role: 'assistant', content: textoForzado },
-              { role: 'user', content: `SISTEMA: Resultados:\n${resultados2}\nResponde al cliente sin bloques [ACCION].` },
+              { role: 'user', content: `SISTEMA: Resultados:\n${resultados2}\nResponde al cliente sin bloques [ACCION].${AVISO_TEXTO_PREVIO}` },
             ],
           });
           textoRespuesta = extraerTexto(final2);
