@@ -316,6 +316,7 @@ Tu reserva se mantendrá disponible hasta 45 minutos después de la hora acordad
 
 IMPORTANTE: Los valores en MAYÚSCULAS (NÚMERO_RESERVA, NOMBRE_CLIENTE, etc.) deben ser reemplazados con los datos reales del RESULTADO_RESERVA. NUNCA enviar este formato con las palabras en mayúsculas sin reemplazar.
 Si el RESULTADO_RESERVA trae "lineaMejora", agrégala TAL CUAL como una línea propia justo después de la línea del precio.
+Si el RESULTADO_RESERVA trae "lineaExtras", agrégala TAL CUAL como una línea propia justo después de la línea del precio (y después de "lineaMejora" si también viene).
 
 PRIORIDAD EN CADA CONVERSACIÓN:
 1. Resolver lo que el cliente pregunta
@@ -534,8 +535,9 @@ HORARIOS DE ESTADÍA:
 - VALOR NOCHE de 22:00 a 00:00 (medianoche): crear la reserva de INMEDIATO, a cualquier hora de ese rango (22:00, 23:00, 23:30, 00:00). Salida siempre a las 12:00. NUNCA le expliques el horario de la noche ni le digas "el paquete de noche es de 22:00 a 12:00" — solo acepta y crea la reserva. El cliente sabe que llega tarde y le acomoda.
 - El cliente puede llegar tarde sin pagar hora extra. La salida siempre es a las 12:00. NUNCA cobrar hora extra por llegar después de las 22:00.
 - Las horas extras SOLO aplican cuando el cliente quiere llegar ANTES de las 22:00.
-- VALOR NOCHE desde 21:00 hasta 21:29: el sistema devolverá NOCHE_SUGERIR_EXTRAS con 1 hora extra. Ofrecer SIEMPRE automáticamente: "Para llegar antes de las 22:00 necesitas 1 hora extra ($5.000 Simple / $6.000 VIP / $7.000 Jacuzzi) y la noche comienza igual a las 22:00. ¿Te parece bien?"
-- VALOR NOCHE desde 20:00 hasta 20:59: el sistema devolverá NOCHE_SUGERIR_EXTRAS con 2 horas extra. Ofrecer SIEMPRE automáticamente: "Para llegar antes de las 22:00 necesitas 2 horas extras ($10.000 Simple / $12.000 VIP / $14.000 Jacuzzi) y la noche comienza igual a las 22:00. ¿Te parece bien?"
+- VALOR NOCHE desde 20:30 hasta 21:29: el sistema devolverá NOCHE_SUGERIR_EXTRAS con 1 hora extra. Ofrecer SIEMPRE automáticamente: "Para llegar antes de las 22:00 necesitas 1 hora extra ($5.000 Simple / $6.000 VIP / $7.000 Jacuzzi) y la noche comienza igual a las 22:00. ¿Te parece bien?"
+- VALOR NOCHE desde 20:00 hasta 20:29: el sistema devolverá NOCHE_SUGERIR_EXTRAS con 2 horas extra. Ofrecer SIEMPRE automáticamente: "Para llegar antes de las 22:00 necesitas 2 horas extras ($10.000 Simple / $12.000 VIP / $14.000 Jacuzzi) y la noche comienza igual a las 22:00. ¿Te parece bien?"
+- Si el cliente ACEPTA esas horas extra de la noche: crear la reserva con su hora REAL de llegada (ej: 21:00 o 20:30, NO la muevas a las 22:00) y con "horasExtra" igual a las horas recomendadas (extrasRecomendadas).
 - VALOR NOCHE desde 21:30 hasta 21:59: NO crear la reserva todavía. Primero responder al cliente: "El horario de noche parte a las 22:00, ¿te acomoda llegar a esa hora? 😊". Si el cliente acepta, crear la reserva con la entrada a las 22:00. Si prefiere otra cosa, ofrecer 3h, la promo 6x3 o 12 horas.
 - Si el RESULTADO_RESERVA trae "nocheAjustada": true (la reserva se creó y el sistema movió la entrada a las 22:00 porque el cliente había pedido una hora entre 21:30 y 21:59), explicarlo en la confirmación: "El horario de noche parte a las 22:00, así que dejé tu entrada a esa hora 😊".
 - VALOR NOCHE entre 13:00 y 19:59: el sistema devolverá NOCHE_HORA_INVALIDA. Responder: "El horario de noche parte a las 22:00. ¿Te acomoda llegar a esa hora o prefieres 3h, la promo 6x3 o 12 horas?"
@@ -573,8 +575,11 @@ MEDIOS DE PAGO: El pago se realiza al llegar a recepción. Se acepta efectivo, t
 - Solo si el cliente pregunta explícitamente: se puede pagar una parte en efectivo y otra con tarjeta (débito o crédito), pero NO con transferencia.
 
 HORAS EXTRAS:
-- Se pueden solicitar máximo 2 horas extras por estadía
+- Se pueden solicitar máximo 2 horas extras por estadía, en CUALQUIER paquete (3 horas, 6x3, noche, 12 horas o 24 horas)
 - Precio por hora extra: Simple $5.000 | VIP $6.000 | Jacuzzi $7.000
+- Las horas extra NO se cobran doble cuando son 3 personas. Con la mejora a VIP ($3.000 más o pisco sour), la hora extra se cobra como VIP ($6.000).
+- RESERVA CON HORAS EXTRA: cuando el cliente acepta horas extra, agrega "horasExtra": N (1 o 2) en [ACCION:crear_reserva]. El sistema suma el valor de las extras al precio y alarga la hora de salida. NUNCA sumes tú las extras: el precio de RESULTADO_RESERVA ya las incluye.
+- En una MODIFICACIÓN, las horas extra se mantienen solas. Solo si el cliente cambia o quita las horas extra, envía "horasExtra" con el número nuevo (0 para quitarlas).
 - Si quieren quedarse más de 2 horas extra, deben pagar una estadía completa (3h, noche o 24h)
 - También pueden usar la promoción 6x3 para esto
 
@@ -803,7 +808,7 @@ REGLAS:
 - IMPORTANTE: Solo si el cliente insiste en UN valor puntual y específico (no en la tabla general), y lo pregunta ANTES de dar la fecha, NO asumas tarifa semana: aclara "el precio depende del día" o pregunta la fecha. NUNCA des un precio de semana y luego lo cambies.
 - AL COTIZAR DI LA TARIFA DE FORMA DIRECTA Y SEGURA, sin mostrar tu razonamiento. NUNCA te corrijas a mitad de mensaje ni escribas dudas como "espera", "aplica tarifa de semana... pero", "déjame ver". Simplemente di el resultado: "El viernes a las 9:00 AM es tarifa fin de semana, el jacuzzi 6x3 cuesta $46.000 😊".
 - REGLA CLARA DEL FIN DE SEMANA: va del VIERNES 8:00 AM al DOMINGO 7:59 AM. Por lo tanto el viernes DESDE las 8:00 AM (incluyendo 8:00, 9:00, 10:00 AM y toda la mañana) YA es fin de semana. El viernes solo es tarifa semana ANTES de las 8:00 AM. No te confundas con esto.
-- En la CONFIRMACIÓN de reserva, usa SIEMPRE el precio que entrega el sistema en RESULTADO_RESERVA (campo precio). NUNCA escribas un precio distinto al que devuelve el sistema. Si el sistema dice $58.000, escribe $58.000, no otro valor.
+- En la CONFIRMACIÓN de reserva, usa SIEMPRE el precio que entrega el sistema en RESULTADO_RESERVA (campo precio, que ya incluye las horas extra si las hay). NUNCA escribas un precio distinto al que devuelve el sistema. Si el sistema dice $58.000, escribe $58.000, no otro valor.
 - VÍSPERA DE FERIADO: el día anterior a un feriado desde las 8AM se cobra como fin de semana. Ejemplo: si el feriado es el jueves 21, el miércoles 20 desde las 8AM es tarifa finde.
 - MADRUGADA DE VÍSPERA: si la reserva es para la madrugada (00:00 a 07:59) del día feriado, también es tarifa finde porque es continuación de la víspera. Ejemplo: jueves 21 a la 01:00 AM → tarifa finde $31.000 (no $29.000).
 - El feriado mismo desde las 8AM → semana (a menos que caiga viernes o sábado).
@@ -841,6 +846,11 @@ const PRECIOS = {
   jacuzzi_3h_semana: 42000, jacuzzi_6x3_semana: 42000, jacuzzi_noche_semana: 55000, jacuzzi_12h_semana: 55000, jacuzzi_24h: 80000,
   jacuzzi_3h_finde:  46000, jacuzzi_6x3_finde:  46000, jacuzzi_noche_finde:  58000, jacuzzi_12h_finde: 58000,
 };
+
+// Valor por hora extra según la habitación final (máximo 2 por estadía, cualquier paquete).
+// No se duplica para 3 personas. Con mejora a VIP se cobra como VIP.
+const PRECIO_HORA_EXTRA = { simple: 5000, vip: 6000, jacuzzi: 7000 };
+const MAX_HORAS_EXTRA = 2;
 
 const DURACIONES = {
   simple_3h_semana: 3,  simple_3h_finde: 3,
@@ -919,6 +929,7 @@ async function notificarEmpresa(datos, result, tipo, precio, duracionHoras, tele
       ...(datos.esModificacion && datos._upgradeOriginal && datos.upgrade !== datos._upgradeOriginal
         ? [`⚠️ CAMBIO: esta reserva YA NO incluye ${datos._upgradeOriginal === 'vip_pisco' ? 'la botella de pisco sour de regalo' : 'la mejora a VIP por $3.000 más'}`]
         : []),
+      ...(datos._horasExtra ? [`⏱️ Horas extra: ${datos._horasExtra} ($${datos._valorExtras.toLocaleString('es-CL')}) — incluidas en el precio`] : []),
       `🕐 Llegada: ${inicioSantiago}`,
       `🕑 Salida est.: ${finSantiago}`,
       `⏳ Esperar hasta: 30 min después de la llegada`,
@@ -993,12 +1004,27 @@ async function procesarAccion(accion, datos, telefono) {
               (_tipoPedido.startsWith('vip_3h') && datos.upgrade === 'vip3000');
             if (_origTeniaPromo && _tipoCompatible) datos.promo26 = true;
           }
+          // Horas extra: si el modelo no dijo nada, se mantienen las de la reserva original.
+          if (datos.horasExtra === undefined || datos.horasExtra === null || datos.horasExtra === '') {
+            let _extrasOrig = Number(_orig.horasExtra) || 0;
+            if (!_extrasOrig) {
+              const _mExtra = (_orig.tipoLabel || '').match(/\+(\d+)h extra/); // reservas recargadas desde Sheets
+              if (_mExtra) _extrasOrig = Number(_mExtra[1]);
+            }
+            if (_extrasOrig) datos.horasExtra = _extrasOrig;
+          }
           console.log(`🔧 Modificación reserva ${_idOrig}: base original + cambios → tipo=${datos.tipo}, fecha=${datos.fechaInicio}`);
         }
       }
       // VALIDACIÓN: no crear reserva sin datos esenciales (especialmente la hora)
       if (!datos.fechaInicio || !datos.nombre || !datos.tipo) {
         return `RESULTADO_RESERVA: {"ok": false, "error": "DATOS_INCOMPLETOS", "mensaje": "Falta la hora de llegada, el nombre o el tipo de habitación. Pedir el dato faltante antes de crear."}`;
+      }
+      // HORAS EXTRA: 0, 1 o 2 (cualquier paquete)
+      let horasExtra = Math.floor(Number(datos.horasExtra) || 0);
+      if (horasExtra < 0) horasExtra = 0;
+      if (horasExtra > MAX_HORAS_EXTRA) {
+        return `RESULTADO_RESERVA: {"ok": false, "error": "HORAS_EXTRA_MAXIMO", "mensaje": "El máximo es 2 horas extra por estadía. Explicarlo al cliente y ofrecer un paquete más largo (12 horas, noche o 24 horas) según lo que necesite."}`;
       }
       // MEJORA A VIP (oferta para Simple 3h/6x3): "vip3000" = VIP por $3.000 más que la Simple;
       // "vip_pisco" = VIP a precio normal con botella de pisco sour de regalo.
@@ -1045,17 +1071,17 @@ async function procesarAccion(accion, datos, telefono) {
       if ((datos.tipo || '').toLowerCase().includes('_noche')) {
         // La noche parte a las 22:00.
         // 13:00 a 19:59 → demasiado temprano (NOCHE_HORA_INVALIDA)
-        // 20:00 a 20:59 → 2 horas extra | 21:00 a 21:29 → 1 hora extra (NOCHE_SUGERIR_EXTRAS)
+        // 20:00 a 20:29 → 2 horas extra | 20:30 a 21:29 → 1 hora extra (NOCHE_SUGERIR_EXTRAS, tolerancia de 30 min)
         // 21:30 a 21:59 → la noche parte a las 22:00; se ajusta la entrada a esa hora (sin extra)
         // 22:00-23:59 y 00:00-11:59 → aceptar noche directamente
         if (_minTotalCheck >= 13*60 && _minTotalCheck < 20*60) {
           return `RESULTADO_RESERVA: {"ok": false, "error": "NOCHE_HORA_INVALIDA", "hora": ${_horaCheck}}`;
         }
         if (_minTotalCheck >= 20*60 && _minTotalCheck < 21*60 + 30) {
-          const extrasRecomendadas = _minTotalCheck < 21*60 ? 2 : 1;
-          return `RESULTADO_RESERVA: {"ok": false, "error": "NOCHE_SUGERIR_EXTRAS", "hora": ${_horaCheck}, "minutos": ${_minCheck}, "extrasRecomendadas": ${extrasRecomendadas}}`;
+          const extrasRecomendadas = _minTotalCheck < 20*60 + 30 ? 2 : 1;
+          if (horasExtra < extrasRecomendadas) return `RESULTADO_RESERVA: {"ok": false, "error": "NOCHE_SUGERIR_EXTRAS", "hora": ${_horaCheck}, "minutos": ${_minCheck}, "extrasRecomendadas": ${extrasRecomendadas}}`;
         }
-        if (_minTotalCheck >= 21*60 + 30 && _minTotalCheck < 22*60) {
+        if (_minTotalCheck >= 21*60 + 30 && _minTotalCheck < 22*60 && !horasExtra) {
           const datePart = datos.fechaInicio.split('T')[0];
           datos.fechaInicio = `${datePart}T22:00:00`;
           datos._nocheAjustada = true; // la noche parte a las 22:00; informar al cliente
@@ -1089,7 +1115,7 @@ async function procesarAccion(accion, datos, telefono) {
           tipo = deberiaSerFinde ? tipo.replace(/_semana$/, '_finde') : tipo.replace(/_finde$/, '_semana');
         }
       }
-      const duracionHoras = DURACIONES[tipo] || 3;
+      const duracionHoras = (DURACIONES[tipo] || 3) + horasExtra;
       let precio = PRECIOS[tipo] || 29000;
       // PROMO SIMPLE 3H $26.000: solo si el cliente la pidió ("promo26": true).
       // Condiciones: Simple 3 horas, llegada lunes a jueves de 8:00 a 19:59.
@@ -1115,8 +1141,19 @@ async function procesarAccion(accion, datos, telefono) {
       const personas = datos.personas || 2;
       if (personas === 3) precio = precio * 2;
       let lineaMejora = '';
-      if (upgrade === 'vip3000') lineaMejora = `⭐ Mejora: habitación VIP por $3.000 más (total $${precio.toLocaleString('es-CL')})`;
+      if (upgrade === 'vip3000') lineaMejora = `⭐ Mejora: habitación VIP por $3.000 más (${horasExtra ? 'habitación' : 'total'} $${precio.toLocaleString('es-CL')})`;
       else if (upgrade === 'vip_pisco') lineaMejora = `🍾 Regalo: botella de pisco sour gratis con tu VIP de $${precio.toLocaleString('es-CL')} (se entrega en el motel)`;
+      // Horas extra: se suman DESPUÉS del doble por 3 personas (las extras no se duplican)
+      let lineaExtras = '';
+      let valorExtras = 0;
+      if (horasExtra) {
+        const _habExtra = tipo.startsWith('jacuzzi_') ? 'jacuzzi' : (tipo.startsWith('vip_') ? 'vip' : 'simple');
+        valorExtras = horasExtra * PRECIO_HORA_EXTRA[_habExtra];
+        precio += valorExtras;
+        lineaExtras = `⏱️ Incluye ${horasExtra} ${horasExtra === 1 ? 'hora extra' : 'horas extra'} ($${valorExtras.toLocaleString('es-CL')})`;
+      }
+      datos._horasExtra = horasExtra;
+      datos._valorExtras = valorExtras;
 
       // Verificación de disponibilidad ÚNICA y correcta (con motel y tipo, y duración ya corregida).
       // Solo se confía en una disponibilidad previa si es para LA MISMA habitación y fecha (evita sobrecupo).
@@ -1155,6 +1192,7 @@ async function procesarAccion(accion, datos, telefono) {
       let tipoLabel = tipo.replace(/_/g, ' ').replace('semana','(semana)').replace('finde','(fin de semana)');
       if (upgrade === 'vip3000') tipoLabel += ' · mejora VIP +$3.000';
       else if (upgrade === 'vip_pisco') tipoLabel += ' · VIP con pisco sour de regalo';
+      if (horasExtra) tipoLabel += ` · +${horasExtra}h extra`;
       const result = await crearReserva({
         nombre: datos.nombre,
         telefono: telefono, // Siempre usar el teléfono real de WhatsApp
@@ -1179,6 +1217,7 @@ async function procesarAccion(accion, datos, telefono) {
           precio,
           promo26: promo26Aplicada,
           upgrade,
+          horasExtra,
         });
         // Desayuno premium: línea al final de la confirmación, solo noche o 12 horas, una vez por conversación
         if (/_(noche|12h)_/.test(tipo)) {
@@ -1202,7 +1241,7 @@ Datos: ${datos.motel} | ${tipoLabel} | ${datos.fechaInicio} | $${precio.toLocale
           );
         }
       }
-      return `RESULTADO_RESERVA: ${JSON.stringify({ ...result, precio, nocheAjustada: datos._nocheAjustada || false, lineaMejora: lineaMejora || undefined })}`;
+      return `RESULTADO_RESERVA: ${JSON.stringify({ ...result, precio, nocheAjustada: datos._nocheAjustada || false, lineaMejora: lineaMejora || undefined, lineaExtras: lineaExtras || undefined })}`;
     }
     case 'cancelar_reserva': {
       const result = await cancelarReserva(datos.reservaId);
